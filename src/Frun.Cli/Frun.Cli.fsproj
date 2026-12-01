@@ -22,6 +22,7 @@
     <Compile Include="Adapters/Clipboard.fs" />
     <Compile Include="Adapters/Shell.fs" />
     <Compile Include="Adapters/StateFile.fs" />
+    <Compile Include="Adapters/Highlight.fs" />
     <Compile Include="Adapters/ConsoleWriter.fs" />
     <Compile Include="Settings.fs" />
     <Compile Include="Next/NextCli.fs" />

@@ -195,6 +195,71 @@ let ``copied line has icon and no escape codes without colour`` () =
 let ``running line has icon and no escape codes without colour`` () =
     Assert.Equal("⚡ Running  echo one", ConsoleWriter.runningLine false "echo one")
 
+// ---- Highlighting -----------------------------------------------------------------------------
+
+let private kinds lang line = Highlight.tokenizeLine (Some lang) line
+
+[<Theory>]
+[<InlineData("bash", "kubectl get pods -n \"my ns\" | grep $NAME # done")>]
+[<InlineData("sh", "FOO=bar make -j4 && echo ${HOME}")>]
+[<InlineData("console", "  $ dotnet build --no-restore")>]
+[<InlineData("json", "  { \"a\": [1, -2.5e3, true, null], \"b\": \"x\\\"y\" } // c")>]
+[<InlineData("unknown", "anything  at all")>]
+let ``tokens always concatenate back to the line`` (lang: string, line: string) =
+    let joined = kinds lang line |> List.map snd |> String.concat ""
+    Assert.Equal(line, joined)
+
+[<Fact>]
+let ``bash marks command, flag, string, variable and comment`` () =
+    let t = kinds "bash" "git commit -m \"msg\" $X # note"
+    Assert.Contains((Command, "git"), t)
+    Assert.Contains((Flag, "-m"), t)
+    Assert.Contains((Quoted, "\"msg\""), t)
+    Assert.Contains((Variable, "$X"), t)
+    Assert.Contains((Comment, "# note"), t)
+
+[<Fact>]
+let ``bash treats the word after a pipe as a command`` () =
+    let t = kinds "sh" "ls | wc -l"
+    Assert.Contains((Command, "ls"), t)
+    Assert.Contains((Command, "wc"), t)
+    Assert.Contains((Operator, "|"), t)
+
+[<Fact>]
+let ``bash hash inside a word is not a comment`` () =
+    Assert.DoesNotContain(Comment, kinds "bash" "echo a#b" |> List.map fst)
+
+[<Fact>]
+let ``console prompt is not part of the command`` () =
+    let t = kinds "console" "$ ls -la"
+    Assert.Contains((Operator, "$ "), t)
+    Assert.Contains((Command, "ls"), t)
+
+[<Fact>]
+let ``json separates keys from string values`` () =
+    let t = kinds "json" "\"name\": \"frun\", \"n\": 3, \"ok\": true"
+    Assert.Contains((Key, "\"name\""), t)
+    Assert.Contains((Quoted, "\"frun\""), t)
+    Assert.Contains((Number, "3"), t)
+    Assert.Contains((Keyword, "true"), t)
+
+[<Fact>]
+let ``language is case-insensitive and unknown stays plain`` () =
+    Assert.Equal<(TokenKind * string) list>([ Command, "ls" ], kinds "BASH" "ls")
+    Assert.Equal<(TokenKind * string) list>([ Plain, "ls" ], kinds "cobol" "ls")
+    Assert.Equal<(TokenKind * string) list>([ Plain, "ls" ], Highlight.tokenizeLine None "ls")
+
+[<Fact>]
+let ``code text is untouched without colour`` () =
+    Assert.Equal("a\nb", ConsoleWriter.codeText false (Some "bash") "a\nb")
+
+[<Fact>]
+let ``code text with colour gets a gutter on every line`` () =
+    let out = ConsoleWriter.codeText true (Some "bash") "ls\npwd"
+    let lines = out.Split('\n')
+    Assert.Equal(2, lines.Length)
+    Assert.All(lines, fun l -> Assert.Contains("│", l))
+
 [<Fact>]
 let ``warning line has an icon and no escape codes without colour`` () =
     Assert.Equal("⚠️  careful", ConsoleWriter.warningLine false "careful")

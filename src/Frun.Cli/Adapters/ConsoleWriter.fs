@@ -36,15 +36,46 @@ module ConsoleWriter =
         if more > 0 then $"{cut} (+{more} more lines)" else cut
 
     /// "<icon> <label>  <preview>": label in the notice colour, preview muted.
+    let warningLine (colour: bool) (text: string) : string =
+        Style.renderIf colour warningStyle ("⚠️  " + text)
+
     let private actionLine (colour: bool) (label: string) (body: string) : string =
         Style.renderIf colour noticeStyle label + "  " + Style.renderIf colour mutedStyle (preview 60 body)
 
     let copiedLine (colour: bool) (body: string) : string = actionLine colour "📋 Copied" body
 
-    let warningLine (colour: bool) (text: string) : string =
-        Style.renderIf colour warningStyle ("⚠️  " + text)
-
     let runningLine (colour: bool) (body: string) : string = actionLine colour "⚡ Running" body
+
+    let tokenStyle (kind: TokenKind) : Style =
+        match kind with
+        | Plain -> Style.empty
+        | Comment -> mutedStyle
+        | Quoted -> Style.empty |> Style.fg Green
+        | Variable -> Style.empty |> Style.fg Cyan
+        | Keyword -> Style.empty |> Style.fg Magenta
+        | Command -> Style.empty |> Style.fg Blue |> Style.bold
+        | Flag -> Style.empty |> Style.fg BrightCyan
+        | Operator -> mutedStyle
+        | Number -> Style.empty |> Style.fg BrightYellow
+        | Key -> Style.empty |> Style.fg Blue
+
+    let gutter = "  │ "
+
+    /// Code with a muted left gutter and highlighted tokens. Without colour the body is printed as-is, so piped
+    /// `print` output stays exactly the code.
+    let codeText (colour: bool) (lang: string option) (body: string) : string =
+        if not colour then
+            body
+        else
+            Highlight.tokenize lang body
+            |> List.map (fun tokens ->
+                let line =
+                    tokens
+                    |> List.map (fun (kind, text) -> if kind = Plain then text else Style.renderIf colour (tokenStyle kind) text)
+                    |> String.concat ""
+
+                Style.renderIf colour mutedStyle gutter + line)
+            |> String.concat "\n"
 
     let write (colour: bool) (output: Output) : unit =
         match output with
@@ -52,7 +83,7 @@ module ConsoleWriter =
             Console.Out.WriteLine()
             Console.Out.WriteLine(Style.renderIf colour (headingStyle level) (headingText level title))
         | Text text -> Console.Out.WriteLine text
-        | CodeText(_, body) -> Console.Out.WriteLine body
+        | CodeText(lang, body) -> Console.Out.WriteLine(codeText colour lang body)
         | Copied body -> Console.Error.WriteLine(copiedLine colour body)
         | Running body -> Console.Error.WriteLine(runningLine colour body)
         | Warning text -> Console.Error.WriteLine(warningLine colour text)
