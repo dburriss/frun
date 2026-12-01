@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Frun.Cli/Frun.Cli.fsproj" />
+    <Project Path="src/Frun.Domain/Frun.Domain.fsproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Frun.Cli.Tests/Frun.Cli.Tests.fsproj" />
+    <Project Path="tests/Frun.Domain.Tests/Frun.Domain.Tests.fsproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Shared.fs" />
+    <Compile Include="Frontmatter.fs" />
+    <Compile Include="Tree.fs" />
+    <Compile Include="Navigate/Steps.fs" />
+    <Compile Include="Navigate/Present.fs" />
+    <Compile Include="Next/Next.fs" />
+    <Compile Include="Prev/Prev.fs" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,161 @@
+module CliTests
+
+open System
+open System.IO
+open Xunit
+open Flap
+open Frun.Domain
+open Frun.Cli
+
+let parse argv =
+    match Command.tryParse argv Cli.root with
+    | Ok m -> m
+    | Error e -> failwithf "parse failed: %s" (ParseError.render e)
+
+// ---- Mappers ----------------------------------------------------------------------------------
+
+[<Fact>]
+let ``next maps typed args to overrides`` () =
+    match parse [ "next"; "--file"; "x.md"; "--allow-execute" ] with
+    | NextCli.NextCmd(Ok cmd) ->
+        Assert.Equal(Some "x.md", cmd.Overrides.File)
+        Assert.Equal(Some true, cmd.Overrides.AllowExecute)
+    | _ -> failwith "no match"
+
+[<Fact>]
+let ``next without args leaves overrides empty so config applies`` () =
+    match parse [ "next" ] with
+    | NextCli.NextCmd(Ok cmd) -> Assert.Equal(Overrides.none, cmd.Overrides)
+    | _ -> failwith "no match"
+
+[<Fact>]
+let ``prev maps and does not match next`` () =
+    let m = parse [ "prev"; "-f"; "y.md" ]
+
+    match m with
+    | PrevCli.PrevCmd(Ok cmd) -> Assert.Equal(Some "y.md", cmd.Overrides.File)
+    | _ -> failwith "no match"
+
+    Assert.True((match m with NextCli.NextCmd _ -> false | _ -> true))
+
+// ---- Markdown adapter -------------------------------------------------------------------------
+
+let md =
+    "---\nactions:\n  json: [print]\n  bash: copy\n---\nIntro\n\n# One\n\nText\n\n```bash\necho hi\n```\n\n## Two\n\n```json\n{}\n```\n"
+
+[<Fact>]
+let ``markdown adapter reads frontmatter actions`` () =
+    match Markdown.parse md with
+    | Ok r ->
+        Assert.Equal<Action list>([ Print ], r.Actions.["json"])
+        Assert.Equal<Action list>([ Copy ], r.Actions.["bash"])
+    | Error e -> failwithf "%A" e
+
+[<Fact>]
+let ``markdown adapter builds the heading tree and steps`` () =
+    match Markdown.parse md |> Result.map (fun r -> Steps.build r.Root) with
+    | Ok steps ->
+        Assert.Equal(2, steps.Length)
+        Assert.Equal(Some "bash", steps.[0].Code |> Option.bind _.Lang)
+        Assert.Equal("echo hi", steps.[0].Code.Value.Body)
+        Assert.Contains(Item.Heading(1, "One"), steps.[0].Items)
+        Assert.Contains(Item.Heading(2, "Two"), steps.[1].Items)
+    | Error e -> failwithf "%A" e
+
+[<Fact>]
+let ``markdown adapter rejects unknown actions and bad yaml`` () =
+    let isInvalid r =
+        match r with
+        | Error(InvalidRunbook _) -> true
+        | _ -> false
+
+    Assert.True(isInvalid (Markdown.parse "---\nactions:\n  bash: [yeet]\n---\n# A\n"))
+    Assert.True(isInvalid (Markdown.parse "---\n- just\n- a list\n---\n# A\n"))
+
+[<Fact>]
+let ``markdown without frontmatter has no actions`` () =
+    match Markdown.parse "# A\n\n```bash\nx\n```\n" with
+    | Ok r -> Assert.Empty r.Actions
+    | Error e -> failwithf "%A" e
+
+// ---- Settings layering ------------------------------------------------------------------------
+
+let withDirs (f: string -> string -> 'a) : 'a =
+    let root = Path.Combine(Path.GetTempPath(), "frun-" + Guid.NewGuid().ToString "N")
+    let home = Path.Combine(root, "home")
+    let cwd = Path.Combine(root, "cwd")
+    Directory.CreateDirectory(Path.Combine(home, ".frun")) |> ignore
+    Directory.CreateDirectory(Path.Combine(cwd, ".frun")) |> ignore
+
+    try
+        f home cwd
+    finally
+        Directory.Delete(root, true)
+
+let loadOk env home cwd =
+    match FrunSettings.load env home cwd with
+    | Ok s -> s
+    | Error e -> failwithf "%A" e
+
+[<Fact>]
+let ``no config gives the defaults`` () =
+    withDirs (fun home cwd -> Assert.Equal(Settings.defaults, loadOk [] home cwd))
+
+[<Fact>]
+let ``local config beats global config`` () =
+    withDirs (fun home cwd ->
+        File.WriteAllText(Path.Combine(home, ".frun", "config.json"), """{"File":"global.md","AllowExecute":true,"DefaultActions":["print"]}""")
+        File.WriteAllText(Path.Combine(cwd, ".frun", "config.json"), """{"File":"local.md"}""")
+        let s = loadOk [] home cwd
+        Assert.Equal("local.md", s.File)
+        Assert.True s.AllowExecute
+        Assert.Equal<Action list>([ Print ], s.DefaultActions))
+
+[<Fact>]
+let ``env beats config files`` () =
+    withDirs (fun home cwd ->
+        File.WriteAllText(Path.Combine(cwd, ".frun", "config.json"), """{"File":"local.md","AllowExecute":false}""")
+        let s = loadOk [ "FRUN__File", "env.md"; "FRUN__AllowExecute", "true" ] home cwd
+        Assert.Equal("env.md", s.File)
+        Assert.True s.AllowExecute)
+
+[<Fact>]
+let ``per language actions and default actions come from config`` () =
+    withDirs (fun home cwd ->
+        File.WriteAllText(Path.Combine(cwd, ".frun", "config.json"), """{"DefaultActions":["print","copy"],"Actions":{"json":["print"],"sh":["execute"]}}""")
+        let s = loadOk [] home cwd
+        Assert.Equal<Action list>([ Print; Copy ], s.DefaultActions)
+        Assert.Equal<Action list>([ Print ], s.LangActions.["json"])
+        Assert.Equal<Action list>([ Execute ], s.LangActions.["sh"]))
+
+[<Fact>]
+let ``an unknown action in config is an error`` () =
+    withDirs (fun home cwd ->
+        File.WriteAllText(Path.Combine(cwd, ".frun", "config.json"), """{"DefaultActions":["yeet"]}""")
+        Assert.True(Result.isError (FrunSettings.load [] home cwd)))
+
+[<Fact>]
+let ``command line beats env and config`` () =
+    withDirs (fun home cwd ->
+        let s = loadOk [ "FRUN__File", "env.md" ] home cwd
+        let applied = Overrides.apply { File = Some "cli.md"; AllowExecute = None } s
+        Assert.Equal("cli.md", applied.File))
+
+// ---- State file -------------------------------------------------------------------------------
+
+[<Fact>]
+let ``state round trips through .frun/state.json`` () =
+    let cwd = Path.Combine(Path.GetTempPath(), "frun-state-" + Guid.NewGuid().ToString "N")
+    Directory.CreateDirectory cwd |> ignore
+    let previous = Directory.GetCurrentDirectory()
+    Directory.SetCurrentDirectory cwd
+
+    try
+        Assert.Equal(Ok None, StateFile.load ())
+        Assert.Equal(Ok(), StateFile.save { File = "R.md"; Step = 4 })
+        Assert.Equal(Ok(Some { File = "R.md"; Step = 4 }), StateFile.load ())
+        File.WriteAllText(StateFile.path, "not json")
+        Assert.True(match StateFile.load () with Error(CorruptState _) -> true | _ -> false)
+    finally
+        Directory.SetCurrentDirectory previous
+        Directory.Delete(cwd, true)

@@ -6,3 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Added
+
+- `frun next` and `frun prev` walk a Markdown runbook one step at a time, with progress in `.frun/state.json`.
+- Headings are kept as a hierarchy and printed louder the higher they are.
+- Per-language `copy`, `print` and `execute` actions from the YAML frontmatter; `execute` needs `--allow-execute`.
+- Layered configuration: `~/.frun/config.json`, `.frun/config.json`, `FRUN__*` environment variables, then flags.
+- `frun completions <shell>`.
