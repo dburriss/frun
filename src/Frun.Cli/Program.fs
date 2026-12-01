@@ -2,6 +2,7 @@ module Frun.Cli.Program
 
 open System
 open Flap
+open Flap.Console
 open Foncig
 open Frun.Domain
 open Frun.Cli.NextCli
@@ -34,7 +35,11 @@ let main argv =
             Console.Write candidates
             0
         | None ->
-            match Command.tryParse (List.ofArray argv) Cli.root with
+            // tryParseWithTty lets Flap colour help and errors on a terminal (NO_COLOR and pipes turn it off).
+            let outTty = Terminal.isOutputTty ()
+            let errTty = Terminal.isErrorTty ()
+
+            match Command.tryParseWithTty outTty errTty env (List.ofArray argv) Cli.root with
             | Error e ->
                 let text = ParseError.render e
                 let exitCode = ParseError.exitCode e

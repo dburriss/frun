@@ -1,0 +1,10 @@
+# Puts the `frun` binary on PATH while inside this folder.
+# Build it with `mise run build` (Native AOT, current platform).
+[env]
+_.path = ["{{config_root}}/artifacts/bin"]
+
+[tasks.build]
+description = "Publish frun (Native AOT) to artifacts/bin"
+run = "dotnet publish src/Frun.Cli -c Release --use-current-runtime -o artifacts/bin"
+# This repo uses SHA-256 git hashes, which SourceLink rejects.
+env = { EnableSourceLink = "false", EnableSourceControlManagerQueries = "false" }
