@@ -7,6 +7,7 @@ open Foncig
 open Frun.Domain
 open Frun.Cli.NextCli
 open Frun.Cli.PrevCli
+open Frun.Cli.ResetCli
 open Frun.Cli.CompletionsCli
 
 /// One line per command: a slice's partial active pattern matches and maps, its `run` executes.
@@ -14,6 +15,7 @@ let private dispatch (deps: Deps) (m: Matches) : int =
     match m with
     | NextCmd cmd -> NextCli.run deps cmd
     | PrevCmd cmd -> PrevCli.run deps cmd
+    | ResetCmd cmd -> ResetCli.run deps cmd
     | CompletionsCmd cmd -> CompletionsCli.run deps cmd
     | _ -> Output.fail "unknown command"
 
@@ -21,6 +23,7 @@ let private ports () : Ports =
     { LoadRunbook = Markdown.load
       LoadState = StateFile.load
       SaveState = StateFile.save
+      ClearState = StateFile.clear
       Copy = Clipboard.copy
       Run = Shell.run
       Write = ConsoleWriter.create () }

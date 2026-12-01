@@ -38,6 +38,12 @@ let ``prev maps and does not match next`` () =
 
     Assert.True((match m with NextCli.NextCmd _ -> false | _ -> true))
 
+[<Fact>]
+let ``reset maps and does not match next`` () =
+    let m = parse [ "reset" ]
+    Assert.True((match m with ResetCli.ResetCmd(Ok _) -> true | _ -> false))
+    Assert.True((match m with NextCli.NextCmd _ -> false | _ -> true))
+
 // ---- Markdown adapter -------------------------------------------------------------------------
 
 let md =
@@ -155,6 +161,10 @@ let ``state round trips through .frun/state.json`` () =
         Assert.Equal(Ok None, StateFile.load ())
         Assert.Equal(Ok(), StateFile.save { File = "R.md"; Step = 4 })
         Assert.Equal(Ok(Some { File = "R.md"; Step = 4 }), StateFile.load ())
+        Assert.Equal(Ok(), StateFile.clear ())
+        Assert.Equal(Ok None, StateFile.load ())
+        Assert.Equal(Ok(), StateFile.clear ())
+        Assert.Equal(Ok(), StateFile.save { File = "R.md"; Step = 4 })
         File.WriteAllText(StateFile.path, "not json")
         Assert.True(match StateFile.load () with Error(CorruptState _) -> true | _ -> false)
     finally

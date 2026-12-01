@@ -14,6 +14,7 @@
     <Compile Include="Navigate/Present.fs" />
     <Compile Include="Next/Next.fs" />
     <Compile Include="Prev/Prev.fs" />
+    <Compile Include="Reset/Reset.fs" />
   </ItemGroup>
 
 </Project>

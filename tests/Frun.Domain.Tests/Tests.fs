@@ -187,6 +187,10 @@ type Fake(runbook: Runbook, ?state: State) =
             fun s ->
                 this.State <- Some s
                 Ok()
+          ClearState =
+            fun () ->
+                this.State <- None
+                Ok()
           Copy =
             fun t ->
                 this.Copied <- this.Copied @ [ t ]
@@ -316,3 +320,12 @@ let ``a prose-only step prints and changes nothing else`` () =
     Assert.Empty f.Copied
     Assert.Empty f.Ran
     Assert.Equal(Some 2, stepOf f)
+
+[<Fact>]
+let ``reset forgets progress so next starts at the first step`` () =
+    let f = Fake(sample, { File = "RUNBOOK.md"; Step = 2 })
+    Assert.Equal(Ok(), Reset.handle f.Ports Reset.Command)
+    Assert.Equal(None, f.State)
+    next f Settings.defaults |> ignore
+    Assert.Equal<string list>([ "echo one" ], f.Copied)
+    Assert.Equal(Some 1, stepOf f)

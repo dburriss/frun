@@ -116,6 +116,8 @@ type Ports =
     { LoadRunbook: string -> Result<Runbook, FrunError>
       LoadState: unit -> Result<State option, FrunError>
       SaveState: State -> Result<unit, FrunError>
+      /// Forget saved progress, so the next `next` starts from the top.
+      ClearState: unit -> Result<unit, FrunError>
       /// Copy text to the OS clipboard.
       Copy: string -> Result<unit, string>
       /// Run a shell command to completion; `Ok` carries its exit code.

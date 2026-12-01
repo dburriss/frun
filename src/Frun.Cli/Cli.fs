@@ -10,4 +10,5 @@ let root =
     |> Command.subcommandRequired
     |> Command.subcommand NextCli.command
     |> Command.subcommand PrevCli.command
+    |> Command.subcommand ResetCli.command
     |> Command.subcommand CompletionsCli.command

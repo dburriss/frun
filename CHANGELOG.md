@@ -13,4 +13,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Headings are kept as a hierarchy and printed louder the higher they are.
 - Per-language `copy`, `print` and `execute` actions from the YAML frontmatter; `execute` needs `--allow-execute`.
 - Layered configuration: `~/.frun/config.json`, `.frun/config.json`, `FRUN__*` environment variables, then flags.
+- `frun reset` forgets progress and starts over.
 - `frun completions <shell>`.

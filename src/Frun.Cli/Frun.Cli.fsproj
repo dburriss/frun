@@ -26,6 +26,7 @@
     <Compile Include="Settings.fs" />
     <Compile Include="Next/NextCli.fs" />
     <Compile Include="Prev/PrevCli.fs" />
+    <Compile Include="Reset/ResetCli.fs" />
     <Compile Include="Completions/CompletionsCli.fs" />
     <Compile Include="Cli.fs" />
     <Compile Include="Program.fs" />

@@ -26,6 +26,13 @@ module StateFile =
             with ex ->
                 Error(CorruptState ex.Message)
 
+    let clear () : Result<unit, FrunError> =
+        try
+            if File.Exists path then File.Delete path
+            Ok()
+        with ex ->
+            Error(StateNotSaved ex.Message)
+
     let save (state: State) : Result<unit, FrunError> =
         try
             Directory.CreateDirectory dir |> ignore
