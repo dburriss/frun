@@ -20,6 +20,9 @@ module ConsoleWriter =
         let indent = String(' ', 2 * (max 1 level - 1))
         indent + (if level = 1 then title.ToUpperInvariant() else title)
 
+    /// frun's own messages are yellow, a colour the headings do not use, so they are not mistaken for runbook text.
+    let noticeStyle: Style = Style.empty |> Style.fg Yellow
+
     let mutedStyle: Style = Style.empty |> Style.fg BrightBlack
 
     /// First line of the copied text, cut to `max` characters; notes how many lines were left out.
@@ -32,7 +35,7 @@ module ConsoleWriter =
 
     /// "📋 Copied  <preview>", with the preview muted.
     let copiedLine (colour: bool) (body: string) : string =
-        "📋 Copied  " + Style.renderIf colour mutedStyle (preview 60 body)
+        Style.renderIf colour noticeStyle "📋 Copied" + "  " + Style.renderIf colour mutedStyle (preview 60 body)
 
     let write (colour: bool) (output: Output) : unit =
         match output with
@@ -42,6 +45,6 @@ module ConsoleWriter =
         | Text text -> Console.Out.WriteLine text
         | CodeText(_, body) -> Console.Out.WriteLine body
         | Copied body -> Console.Error.WriteLine(copiedLine colour body)
-        | Notice text -> Console.Error.WriteLine text
+        | Notice text -> Console.Error.WriteLine(Style.renderIf colour noticeStyle text)
 
     let create () : Output -> unit = write (Terminal.supportsColour ())
