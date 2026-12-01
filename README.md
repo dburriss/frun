@@ -11,7 +11,14 @@ frun completions zsh # shell completions
 
 ## Steps
 
-The runbook is a tree: headings own what follows them until a heading of the same or a shallower level. A **step** is everything since the previous code block, ending with a code block, so a step shows every heading you entered along the way. Headings print louder the higher they are (h1 bold, underlined and upper-cased; deeper headings quieter and indented). Colour is off when piped or when `NO_COLOR` is set.
+The runbook is a tree: headings own what follows them until a heading of the same or a shallower level. A code block and a heading are both stopping points for `next`:
+
+- A **step with code** is the headings and prose since the previous stop, ending with a code block. `next` shows them, then runs the block's actions.
+- A **prose-only step** is prose with no code block before the next heading (or the end of the file). `next` just prints it; there is nothing to copy, print or execute. This includes text before the first heading.
+- Prose after a code block never attaches to it: it leads up to the next stop.
+- Headings with no prose between them stay together, so an h1 directly followed by an h2 is one stop.
+
+Headings print louder the higher they are (h1 bold, underlined and upper-cased; deeper headings quieter and indented). Colour is off when piped or when `NO_COLOR` is set.
 
 Progress is stored in `.frun/state.json`. Changing `--file` starts that file from the beginning.
 

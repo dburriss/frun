@@ -30,16 +30,20 @@ module Present =
     /// Show a step's headings and prose, then run the actions for its code block, in order.
     /// Stops at the first failing action.
     let step (ports: Ports) (settings: Settings) (runbook: Runbook) (s: Step) : Result<unit, FrunError> =
-        for item in s.Items do
-            match item with
-            | Heading(level, title) -> ports.Write(Output.Heading(level, title))
-            | Text text -> ports.Write(Output.Text text)
+        let writeItems items =
+            for item in items do
+                match item with
+                | Heading(level, title) -> ports.Write(Output.Heading(level, title))
+                | Text text -> ports.Write(Output.Text text)
+
+        writeItems s.Items
 
         match s.Code with
         | None -> Ok()
         | Some code ->
             Actions.resolve settings runbook code.Lang
             |> List.fold (fun acc action -> acc |> Result.bind (fun () -> apply ports settings code action)) (Ok())
+
 
     /// Load the runbook and the saved state (a different file than last time starts over).
     let load (ports: Ports) (settings: Settings) : Result<Runbook * Step list * int, FrunError> =

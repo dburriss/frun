@@ -55,11 +55,12 @@ let ``markdown adapter reads frontmatter actions`` () =
 let ``markdown adapter builds the heading tree and steps`` () =
     match Markdown.parse md |> Result.map (fun r -> Steps.build r.Root) with
     | Ok steps ->
-        Assert.Equal(2, steps.Length)
-        Assert.Equal(Some "bash", steps.[0].Code |> Option.bind _.Lang)
-        Assert.Equal("echo hi", steps.[0].Code.Value.Body)
-        Assert.Contains(Item.Heading(1, "One"), steps.[0].Items)
-        Assert.Contains(Item.Heading(2, "Two"), steps.[1].Items)
+        Assert.Equal(3, steps.Length)
+        Assert.Equal(None, steps.[0].Code)
+        Assert.Equal(Some "bash", steps.[1].Code |> Option.bind _.Lang)
+        Assert.Equal("echo hi", steps.[1].Code.Value.Body)
+        Assert.Contains(Item.Heading(1, "One"), steps.[1].Items)
+        Assert.Contains(Item.Heading(2, "Two"), steps.[2].Items)
     | Error e -> failwithf "%A" e
 
 [<Fact>]

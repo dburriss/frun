@@ -114,17 +114,50 @@ let ``a shallower heading closes deeper open sections`` () =
 let stepsOf flat = flat |> Tree.build |> Steps.build
 
 [<Fact>]
-let ``a step runs from the previous code block to the next`` () =
-    let steps = stepsOf [ p "intro"; h 1 "A"; p "a"; c "bash" "one"; p "more"; c "bash" "two" ]
+let ``a step runs from the previous stop to the next code block`` () =
+    let steps = stepsOf [ h 1 "A"; p "a"; c "bash" "one"; p "more"; c "bash" "two" ]
     Assert.Equal(2, steps.Length)
-    Assert.Equal<Item list>([ Item.Text "intro"; Item.Heading(1, "A"); Item.Text "a" ], steps.[0].Items)
+    Assert.Equal<Item list>([ Item.Heading(1, "A"); Item.Text "a" ], steps.[0].Items)
     Assert.Equal(Some(code "bash" "one"), steps.[0].Code)
     Assert.Equal<Item list>([ Item.Text "more" ], steps.[1].Items)
+    Assert.Equal(Some(code "bash" "two"), steps.[1].Code)
 
 [<Fact>]
-let ``a step carries every heading entered since the last code block`` () =
+let ``prose before the first heading is its own prose-only step`` () =
+    let steps = stepsOf [ p "intro"; h 1 "A"; c "bash" "x" ]
+    Assert.Equal(2, steps.Length)
+    Assert.Equal<Item list>([ Item.Text "intro" ], steps.[0].Items)
+    Assert.Equal(None, steps.[0].Code)
+    Assert.Equal<Item list>([ Item.Heading(1, "A") ], steps.[1].Items)
+
+[<Fact>]
+let ``prose after a code block never joins it, it leads up to the next stop`` () =
+    let steps = stepsOf [ c "a" "1"; p "now this"; c "b" "2" ]
+    Assert.Equal(2, steps.Length)
+    Assert.Empty steps.[0].Items
+    Assert.Equal<Item list>([ Item.Text "now this" ], steps.[1].Items)
+
+[<Fact>]
+let ``a heading is a stopping point: prose with no block before it is its own step`` () =
+    let steps = stepsOf [ h 1 "A"; c "a" "1"; p "afterword"; h 1 "B"; p "intro B"; c "b" "2" ]
+    Assert.Equal(3, steps.Length)
+    Assert.Equal<Item list>([ Item.Text "afterword" ], steps.[1].Items)
+    Assert.Equal(None, steps.[1].Code)
+    Assert.Equal<Item list>([ Item.Heading(1, "B"); Item.Text "intro B" ], steps.[2].Items)
+    Assert.Equal(Some(code "b" "2"), steps.[2].Code)
+
+[<Fact>]
+let ``headings with no prose between them stay in one step`` () =
     let steps = stepsOf [ h 1 "A"; c "sh" "x"; h 1 "B"; h 2 "B1"; p "t"; c "sh" "y" ]
+    Assert.Equal(2, steps.Length)
     Assert.Equal<Item list>([ Item.Heading(1, "B"); Item.Heading(2, "B1"); Item.Text "t" ], steps.[1].Items)
+
+[<Fact>]
+let ``prose after the last code block is a final step without code`` () =
+    let steps = stepsOf [ c "a" "1"; p "bye" ]
+    Assert.Equal(2, steps.Length)
+    Assert.Equal(None, steps.[1].Code)
+    Assert.Equal<Item list>([ Item.Text "bye" ], steps.[1].Items)
 
 [<Fact>]
 let ``consecutive code blocks are separate steps`` () =
@@ -133,15 +166,9 @@ let ``consecutive code blocks are separate steps`` () =
     Assert.Empty steps.[0].Items
 
 [<Fact>]
-let ``trailing prose becomes a final step without code`` () =
-    let steps = stepsOf [ c "a" "1"; p "bye" ]
-    Assert.Equal(2, steps.Length)
-    Assert.Equal(None, steps.[1].Code)
-    Assert.Equal<Item list>([ Item.Text "bye" ], steps.[1].Items)
-
-[<Fact>]
-let ``no code blocks gives one prose step, empty gives none`` () =
+let ``no code blocks gives prose steps, empty gives none`` () =
     Assert.Equal(1, (stepsOf [ h 1 "A"; p "x" ]).Length)
+    Assert.Equal(2, (stepsOf [ h 1 "A"; p "x"; h 1 "B"; p "y" ]).Length)
     Assert.Empty(stepsOf [])
 
 // ---- Next and Prev with fake ports ------------------------------------------------------------
@@ -279,3 +306,13 @@ let ``exit codes follow the convention`` () =
     Assert.Equal(2, FrunError.exitCode (RunbookNotFound "x"))
     Assert.Equal(4, FrunError.exitCode (ClipboardFailed "x"))
     Assert.Equal(5, FrunError.exitCode (CorruptState "x"))
+
+[<Fact>]
+let ``a prose-only step prints and changes nothing else`` () =
+    let runbook = { Actions = Map.empty; Root = Tree.build [ c "bash" "echo one"; p "all done" ] }
+    let f = Fake(runbook, { File = "RUNBOOK.md"; Step = 1 })
+    Assert.Equal(Ok(), next f { Settings.defaults with AllowExecute = true })
+    Assert.Equal<Output list>([ Output.Text "all done" ], f.Written)
+    Assert.Empty f.Copied
+    Assert.Empty f.Ran
+    Assert.Equal(Some 2, stepOf f)
