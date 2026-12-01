@@ -32,7 +32,7 @@ Each code block has one or more actions, applied in order:
 |---|---|
 | `copy` | Copy the block to the OS clipboard (default) |
 | `print` | Print the block to stdout |
-| `execute` | Run the block with `/bin/sh -c`. Only with `--allow-execute` (or `AllowExecute` in config); otherwise skipped with a notice |
+| `execute` | Run the block with `/bin/sh -c`. Only with `--allow-execute` (or `AllowExecute` in config); otherwise it falls back to `copy` |
 
 Actions are chosen per fence language in the YAML frontmatter of the Markdown file:
 

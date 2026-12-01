@@ -194,3 +194,7 @@ let ``copied line has icon and no escape codes without colour`` () =
 [<Fact>]
 let ``running line has icon and no escape codes without colour`` () =
     Assert.Equal("⚡ Running  echo one", ConsoleWriter.runningLine false "echo one")
+
+[<Fact>]
+let ``warning line has an icon and no escape codes without colour`` () =
+    Assert.Equal("⚠️  careful", ConsoleWriter.warningLine false "careful")

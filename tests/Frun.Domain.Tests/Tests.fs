@@ -243,10 +243,13 @@ let ``next prints for a print action and does not copy`` () =
     Assert.Contains(Output.Heading(2, "More"), f.Written)
 
 [<Fact>]
-let ``execute is skipped without allow-execute but still advances`` () =
+let ``execute falls back to copy without allow-execute and still advances`` () =
     let f = Fake(sample, { File = "RUNBOOK.md"; Step = 2 })
     Assert.Equal(Ok(), next f Settings.defaults)
     Assert.Empty f.Ran
+    Assert.Equal<string list>([ "echo three" ], f.Copied)
+    Assert.Contains(Output.Copied "echo three", f.Written)
+    Assert.True(f.Written |> List.exists (function Warning _ -> true | _ -> false))
     Assert.Equal(Some 3, stepOf f)
 
 [<Fact>]

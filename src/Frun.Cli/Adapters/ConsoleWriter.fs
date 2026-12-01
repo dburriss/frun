@@ -23,6 +23,8 @@ module ConsoleWriter =
     /// frun's own messages are yellow, a colour the headings do not use, so they are not mistaken for runbook text.
     let noticeStyle: Style = Style.empty |> Style.fg Yellow
 
+    let warningStyle: Style = Style.empty |> Style.fg BrightYellow |> Style.bold
+
     let mutedStyle: Style = Style.empty |> Style.fg BrightBlack
 
     /// First line of the copied text, cut to `max` characters; notes how many lines were left out.
@@ -39,6 +41,9 @@ module ConsoleWriter =
 
     let copiedLine (colour: bool) (body: string) : string = actionLine colour "📋 Copied" body
 
+    let warningLine (colour: bool) (text: string) : string =
+        Style.renderIf colour warningStyle ("⚠️  " + text)
+
     let runningLine (colour: bool) (body: string) : string = actionLine colour "⚡ Running" body
 
     let write (colour: bool) (output: Output) : unit =
@@ -50,6 +55,7 @@ module ConsoleWriter =
         | CodeText(_, body) -> Console.Out.WriteLine body
         | Copied body -> Console.Error.WriteLine(copiedLine colour body)
         | Running body -> Console.Error.WriteLine(runningLine colour body)
+        | Warning text -> Console.Error.WriteLine(warningLine colour text)
         | Notice text -> Console.Error.WriteLine(Style.renderIf colour noticeStyle text)
 
     let create () : Output -> unit = write (Terminal.supportsColour ())

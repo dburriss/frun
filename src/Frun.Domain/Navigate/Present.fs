@@ -13,9 +13,6 @@ module Present =
                 ports.Write(Copied code.Body)
                 Ok()
             | Error m -> Error(ClipboardFailed m)
-        | Execute when not settings.AllowExecute ->
-            ports.Write(Notice "skipped execute: pass --allow-execute (or set AllowExecute) to run commands")
-            Ok()
         | Execute ->
             ports.Write(Running code.Body)
 
@@ -23,6 +20,14 @@ module Present =
             | Ok 0 -> Ok()
             | Ok exitCode -> Error(ExecuteFailed(code.Body, "exit code " + string exitCode))
             | Error m -> Error(ExecuteFailed(code.Body, m))
+
+    /// Without permission to execute, `execute` falls back to `copy`, so the command is still on the clipboard.
+    /// Actions stay in order and a fallback never copies twice.
+    let private effectiveActions (settings: Settings) (actions: Action list) : Action list =
+        if settings.AllowExecute then
+            actions
+        else
+            actions |> List.map (fun a -> if a = Execute then Copy else a) |> List.distinct
 
     /// Show a step's headings and prose, then run the actions for its code block, in order.
     /// Stops at the first failing action.
@@ -38,7 +43,13 @@ module Present =
         match s.Code with
         | None -> Ok()
         | Some code ->
-            Actions.resolve settings runbook code.Lang
+            let wanted = Actions.resolve settings runbook code.Lang
+
+            if List.contains Execute wanted && not settings.AllowExecute then
+                ports.Write(Warning "execute is not allowed, copying instead (pass --allow-execute or set AllowExecute to run)")
+
+            wanted
+            |> effectiveActions settings
             |> List.fold (fun acc action -> acc |> Result.bind (fun () -> apply ports settings code action)) (Ok())
 
 
