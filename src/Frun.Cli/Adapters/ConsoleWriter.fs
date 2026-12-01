@@ -33,9 +33,13 @@ module ConsoleWriter =
         let more = lines.Length - 1
         if more > 0 then $"{cut} (+{more} more lines)" else cut
 
-    /// "📋 Copied  <preview>", with the preview muted.
-    let copiedLine (colour: bool) (body: string) : string =
-        Style.renderIf colour noticeStyle "📋 Copied" + "  " + Style.renderIf colour mutedStyle (preview 60 body)
+    /// "<icon> <label>  <preview>": label in the notice colour, preview muted.
+    let private actionLine (colour: bool) (label: string) (body: string) : string =
+        Style.renderIf colour noticeStyle label + "  " + Style.renderIf colour mutedStyle (preview 60 body)
+
+    let copiedLine (colour: bool) (body: string) : string = actionLine colour "📋 Copied" body
+
+    let runningLine (colour: bool) (body: string) : string = actionLine colour "⚡ Running" body
 
     let write (colour: bool) (output: Output) : unit =
         match output with
@@ -45,6 +49,7 @@ module ConsoleWriter =
         | Text text -> Console.Out.WriteLine text
         | CodeText(_, body) -> Console.Out.WriteLine body
         | Copied body -> Console.Error.WriteLine(copiedLine colour body)
+        | Running body -> Console.Error.WriteLine(runningLine colour body)
         | Notice text -> Console.Error.WriteLine(Style.renderIf colour noticeStyle text)
 
     let create () : Output -> unit = write (Terminal.supportsColour ())

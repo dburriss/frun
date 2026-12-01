@@ -2,9 +2,6 @@ namespace Frun.Domain
 
 module Present =
 
-    let private firstLine (body: string) =
-        body.Split('\n') |> Array.tryHead |> Option.defaultValue "" |> fun l -> l.TrimEnd()
-
     let private apply (ports: Ports) (settings: Settings) (code: CodeBlock) (action: Action) : Result<unit, FrunError> =
         match action with
         | Print ->
@@ -20,7 +17,7 @@ module Present =
             ports.Write(Notice "skipped execute: pass --allow-execute (or set AllowExecute) to run commands")
             Ok()
         | Execute ->
-            ports.Write(Notice("$ " + firstLine code.Body))
+            ports.Write(Running code.Body)
 
             match ports.Run code.Body with
             | Ok 0 -> Ok()

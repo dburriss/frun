@@ -112,6 +112,8 @@ type Output =
     | Notice of string
     /// Text was put on the clipboard; carries the full text, the adapter decides how much to show.
     | Copied of string
+    /// A command is about to run; carries the full command, the adapter decides how much to show.
+    | Running of string
 
 /// Everything the use cases need from the outside. Adapters live in the CLI project.
 type Ports =

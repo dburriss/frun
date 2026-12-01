@@ -254,6 +254,7 @@ let ``execute runs when allowed, via config or the command line`` () =
     let f = Fake(sample, { File = "RUNBOOK.md"; Step = 2 })
     next f { Settings.defaults with AllowExecute = true } |> ignore
     Assert.Equal<string list>([ "echo three" ], f.Ran)
+    Assert.Contains(Output.Running "echo three", f.Written)
 
     let g = Fake(sample, { File = "RUNBOOK.md"; Step = 2 })
 

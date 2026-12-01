@@ -190,3 +190,7 @@ let ``copied preview truncates long lines and counts hidden lines`` () =
 [<Fact>]
 let ``copied line has icon and no escape codes without colour`` () =
     Assert.Equal("📋 Copied  echo one", ConsoleWriter.copiedLine false "echo one")
+
+[<Fact>]
+let ``running line has icon and no escape codes without colour`` () =
+    Assert.Equal("⚡ Running  echo one", ConsoleWriter.runningLine false "echo one")
