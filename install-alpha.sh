@@ -12,5 +12,5 @@
 dotnet fsi scripts/install-alpha.fsx \
   --fsproj "src/Frun.Cli/Frun.Cli.fsproj" \
   --solution "frun.slnx" \
-  --package-id "frun" \
+  --package-id "Frun.Cli" \
   "$@"
