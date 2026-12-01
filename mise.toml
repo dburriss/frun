@@ -8,3 +8,11 @@ description = "Publish frun (Native AOT) to artifacts/bin"
 run = "dotnet publish src/Frun.Cli -c Release --use-current-runtime -o artifacts/bin"
 # This repo uses SHA-256 git hashes, which SourceLink rejects.
 env = { EnableSourceLink = "false", EnableSourceControlManagerQueries = "false" }
+
+[tasks.test]
+description = "Run all tests"
+run = "dotnet test --solution frun.slnx"
+env = { EnableSourceLink = "false", EnableSourceControlManagerQueries = "false" }
+
+[shell_alias]
+n = "frun next"
