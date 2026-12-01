@@ -6,7 +6,8 @@ A CLI tool to assist with CLI-heavy demos, runbooks, and setups. It reads a Mark
 frun next            # show the next step and run its actions
 frun prev            # go back one step and show it again
 frun next -f demo.md # use another runbook (default: RUNBOOK.md)
-frun reset           # forget progress and start over
+frun reset           # forget progress for the runbook and start over
+frun reset --all     # forget progress for every runbook
 frun completions zsh # shell completions
 ```
 
@@ -21,7 +22,7 @@ The runbook is a tree: headings own what follows them until a heading of the sam
 
 Headings print louder the higher they are (h1 bold, underlined and upper-cased; deeper headings quieter and indented). Colour is off when piped or when `NO_COLOR` is set.
 
-Progress is stored in `.frun/state.json`; `frun reset` deletes it so the next `frun next` starts from the top. Changing `--file` starts that file from the beginning.
+Progress is stored per runbook in `.frun/`, in a file named after the runbook's full path, so switching `--file` keeps each file's place. `frun reset` forgets the current file's progress so the next `frun next` starts from the top; `frun reset --all` forgets all of it.
 
 ## Actions
 

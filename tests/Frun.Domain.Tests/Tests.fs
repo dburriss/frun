@@ -182,12 +182,16 @@ type Fake(runbook: Runbook, ?state: State) =
 
     member this.Ports: Ports =
         { LoadRunbook = fun _ -> Ok runbook
-          LoadState = fun () -> Ok this.State
+          LoadState = fun file -> Ok(this.State |> Option.filter (fun s -> s.File = file))
           SaveState =
             fun s ->
                 this.State <- Some s
                 Ok()
           ClearState =
+            fun file ->
+                this.State <- this.State |> Option.filter (fun s -> s.File <> file)
+                Ok()
+          ClearAllState =
             fun () ->
                 this.State <- None
                 Ok()
@@ -226,6 +230,7 @@ let ``next copies by default, prints prose and advances`` () =
     Assert.Equal(Ok(), next f Settings.defaults)
     Assert.Equal<string list>([ "echo one" ], f.Copied)
     Assert.Contains(Output.Heading(1, "Setup"), f.Written)
+    Assert.Contains(Output.Copied "echo one", f.Written)
     Assert.Contains(Output.Text "do it", f.Written)
     Assert.Equal(Some 1, stepOf f)
 
@@ -324,8 +329,22 @@ let ``a prose-only step prints and changes nothing else`` () =
 [<Fact>]
 let ``reset forgets progress so next starts at the first step`` () =
     let f = Fake(sample, { File = "RUNBOOK.md"; Step = 2 })
-    Assert.Equal(Ok(), Reset.handle f.Ports Reset.Command)
+    Assert.Equal(Ok(), Reset.handle f.Ports Settings.defaults { Overrides = Overrides.none; All = false })
     Assert.Equal(None, f.State)
     next f Settings.defaults |> ignore
     Assert.Equal<string list>([ "echo one" ], f.Copied)
     Assert.Equal(Some 1, stepOf f)
+
+[<Fact>]
+let ``reset only forgets the current file unless --all`` () =
+    let f = Fake(sample, { File = "other.md"; Step = 2 })
+    Assert.Equal(Ok(), Reset.handle f.Ports Settings.defaults { Overrides = Overrides.none; All = false })
+    Assert.Equal(Some 2, stepOf f)
+    Assert.Equal(Ok(), Reset.handle f.Ports Settings.defaults { Overrides = Overrides.none; All = true })
+    Assert.Equal(None, f.State)
+
+[<Fact>]
+let ``progress in another file does not affect this one`` () =
+    let f = Fake(sample, { File = "other.md"; Step = 2 })
+    next f Settings.defaults |> ignore
+    Assert.Equal<string list>([ "echo one" ], f.Copied)

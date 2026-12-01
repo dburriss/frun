@@ -13,7 +13,7 @@ module Present =
         | Copy ->
             match ports.Copy code.Body with
             | Ok() ->
-                ports.Write(Notice("copied to clipboard: " + firstLine code.Body))
+                ports.Write(Copied code.Body)
                 Ok()
             | Error m -> Error(ClipboardFailed m)
         | Execute when not settings.AllowExecute ->
@@ -45,15 +45,15 @@ module Present =
             |> List.fold (fun acc action -> acc |> Result.bind (fun () -> apply ports settings code action)) (Ok())
 
 
-    /// Load the runbook and the saved state (a different file than last time starts over).
+    /// Load the runbook and the progress saved for that file.
     let load (ports: Ports) (settings: Settings) : Result<Runbook * Step list * int, FrunError> =
         ports.LoadRunbook settings.File
         |> Result.bind (fun runbook ->
-            ports.LoadState()
+            ports.LoadState settings.File
             |> Result.map (fun state ->
                 let position =
                     match state with
-                    | Some st when st.File = settings.File -> st.Step
-                    | _ -> 0
+                    | Some st -> st.Step
+                    | None -> 0
 
                 runbook, Steps.build runbook.Root, position))

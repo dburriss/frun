@@ -20,6 +20,20 @@ module ConsoleWriter =
         let indent = String(' ', 2 * (max 1 level - 1))
         indent + (if level = 1 then title.ToUpperInvariant() else title)
 
+    let mutedStyle: Style = Style.empty |> Style.fg BrightBlack
+
+    /// First line of the copied text, cut to `max` characters; notes how many lines were left out.
+    let preview (max: int) (body: string) : string =
+        let lines = body.Split('\n') |> Array.map (fun l -> l.TrimEnd('\r'))
+        let first = lines[0]
+        let cut = if first.Length > max then first.Substring(0, max - 1) + "…" else first
+        let more = lines.Length - 1
+        if more > 0 then $"{cut} (+{more} more lines)" else cut
+
+    /// "📋 Copied  <preview>", with the preview muted.
+    let copiedLine (colour: bool) (body: string) : string =
+        "📋 Copied  " + Style.renderIf colour mutedStyle (preview 60 body)
+
     let write (colour: bool) (output: Output) : unit =
         match output with
         | Heading(level, title) ->
@@ -27,6 +41,7 @@ module ConsoleWriter =
             Console.Out.WriteLine(Style.renderIf colour (headingStyle level) (headingText level title))
         | Text text -> Console.Out.WriteLine text
         | CodeText(_, body) -> Console.Out.WriteLine body
+        | Copied body -> Console.Error.WriteLine(copiedLine colour body)
         | Notice text -> Console.Error.WriteLine text
 
     let create () : Output -> unit = write (Terminal.supportsColour ())

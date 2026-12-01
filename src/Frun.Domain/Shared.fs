@@ -38,7 +38,7 @@ type Runbook =
         Root: Node list
     }
 
-/// Persisted in `.frun/state.json`. `Step` is how many steps have been shown (the next step to show).
+/// Persisted per runbook file in `.frun/`. `Step` is how many steps have been shown (the next step to show).
 type State = { File: string; Step: int }
 
 /// Fully resolved settings: file layers and environment, then the command line on top.
@@ -97,8 +97,8 @@ module FrunError =
         match e with
         | RunbookNotFound p -> "runbook not found: " + p
         | InvalidRunbook m -> "invalid runbook: " + m
-        | CorruptState m -> "cannot read .frun/state.json: " + m
-        | StateNotSaved m -> "cannot write .frun/state.json: " + m
+        | CorruptState m -> "cannot read .frun state: " + m
+        | StateNotSaved m -> "cannot write .frun state: " + m
         | ClipboardFailed m -> "clipboard: " + m
         | ExecuteFailed(c, m) -> "command failed: " + c + " (" + m + ")"
 
@@ -110,14 +110,19 @@ type Output =
     | CodeText of lang: string option * body: string
     /// Informational; goes to stderr so stdout stays clean for `print`.
     | Notice of string
+    /// Text was put on the clipboard; carries the full text, the adapter decides how much to show.
+    | Copied of string
 
 /// Everything the use cases need from the outside. Adapters live in the CLI project.
 type Ports =
     { LoadRunbook: string -> Result<Runbook, FrunError>
-      LoadState: unit -> Result<State option, FrunError>
+      /// Saved progress for the given runbook file.
+      LoadState: string -> Result<State option, FrunError>
       SaveState: State -> Result<unit, FrunError>
-      /// Forget saved progress, so the next `next` starts from the top.
-      ClearState: unit -> Result<unit, FrunError>
+      /// Forget saved progress for the given runbook file, so the next `next` starts from the top.
+      ClearState: string -> Result<unit, FrunError>
+      /// Forget saved progress for every runbook file.
+      ClearAllState: unit -> Result<unit, FrunError>
       /// Copy text to the OS clipboard.
       Copy: string -> Result<unit, string>
       /// Run a shell command to completion; `Ok` carries its exit code.

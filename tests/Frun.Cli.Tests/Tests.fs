@@ -41,7 +41,8 @@ let ``prev maps and does not match next`` () =
 [<Fact>]
 let ``reset maps and does not match next`` () =
     let m = parse [ "reset" ]
-    Assert.True((match m with ResetCli.ResetCmd(Ok _) -> true | _ -> false))
+    Assert.True((match m with ResetCli.ResetCmd(Ok c) -> not c.All | _ -> false))
+    Assert.True((match parse [ "reset"; "--all" ] with ResetCli.ResetCmd(Ok c) -> c.All | _ -> false))
     Assert.True((match m with NextCli.NextCmd _ -> false | _ -> true))
 
 // ---- Markdown adapter -------------------------------------------------------------------------
@@ -151,22 +152,41 @@ let ``command line beats env and config`` () =
 // ---- State file -------------------------------------------------------------------------------
 
 [<Fact>]
-let ``state round trips through .frun/state.json`` () =
+let ``state is kept per runbook file in .frun`` () =
     let cwd = Path.Combine(Path.GetTempPath(), "frun-state-" + Guid.NewGuid().ToString "N")
     Directory.CreateDirectory cwd |> ignore
     let previous = Directory.GetCurrentDirectory()
     Directory.SetCurrentDirectory cwd
 
     try
-        Assert.Equal(Ok None, StateFile.load ())
+        Assert.Equal(Ok None, StateFile.load "R.md")
         Assert.Equal(Ok(), StateFile.save { File = "R.md"; Step = 4 })
-        Assert.Equal(Ok(Some { File = "R.md"; Step = 4 }), StateFile.load ())
-        Assert.Equal(Ok(), StateFile.clear ())
-        Assert.Equal(Ok None, StateFile.load ())
-        Assert.Equal(Ok(), StateFile.clear ())
+        Assert.Equal(Ok(), StateFile.save { File = "docs/R.md"; Step = 2 })
+        Assert.Equal(Ok(Some { File = "R.md"; Step = 4 }), StateFile.load "R.md")
+        Assert.Equal(Ok(Some { File = "docs/R.md"; Step = 2 }), StateFile.load "docs/R.md")
+        Assert.Equal(Ok(), StateFile.clear "R.md")
+        Assert.Equal(Ok None, StateFile.load "R.md")
+        Assert.Equal(Ok(Some { File = "docs/R.md"; Step = 2 }), StateFile.load "docs/R.md")
+        Assert.Equal(Ok(), StateFile.clear "R.md")
+        Assert.Equal(Ok(), StateFile.clearAll ())
+        Assert.Equal(Ok None, StateFile.load "docs/R.md")
+        Assert.Equal(Ok(), StateFile.clearAll ())
         Assert.Equal(Ok(), StateFile.save { File = "R.md"; Step = 4 })
-        File.WriteAllText(StateFile.path, "not json")
-        Assert.True(match StateFile.load () with Error(CorruptState _) -> true | _ -> false)
+        File.WriteAllText(StateFile.path "R.md", "not json")
+        Assert.True(match StateFile.load "R.md" with Error(CorruptState _) -> true | _ -> false)
     finally
         Directory.SetCurrentDirectory previous
         Directory.Delete(cwd, true)
+
+[<Fact>]
+let ``copied preview keeps short single-line text`` () =
+    Assert.Equal("echo one", ConsoleWriter.preview 60 "echo one")
+
+[<Fact>]
+let ``copied preview truncates long lines and counts hidden lines`` () =
+    let body = String('x', 100) + "\nsecond\nthird"
+    Assert.Equal(String('x', 59) + "… (+2 more lines)", ConsoleWriter.preview 60 body)
+
+[<Fact>]
+let ``copied line has icon and no escape codes without colour`` () =
+    Assert.Equal("📋 Copied  echo one", ConsoleWriter.copiedLine false "echo one")

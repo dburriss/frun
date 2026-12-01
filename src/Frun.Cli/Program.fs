@@ -24,6 +24,7 @@ let private ports () : Ports =
       LoadState = StateFile.load
       SaveState = StateFile.save
       ClearState = StateFile.clear
+      ClearAllState = StateFile.clearAll
       Copy = Clipboard.copy
       Run = Shell.run
       Write = ConsoleWriter.create () }

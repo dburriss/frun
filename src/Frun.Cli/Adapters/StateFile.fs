@@ -5,13 +5,22 @@ open Flexi.Json
 open Flexi.Json.JsonExtensions
 open Frun.Domain
 
-/// `.frun/state.json`: `{ "file": "RUNBOOK.md", "step": 3 }`.
+/// One file per runbook in `.frun/`, named after the runbook's full path
+/// (`/home/me/RUNBOOK.md` -> `home_me_RUNBOOK.md.json`): `{ "file": "RUNBOOK.md", "step": 3 }`.
 module StateFile =
 
     let dir = ".frun"
-    let path = Path.Combine(dir, "state.json")
 
-    let load () : Result<State option, FrunError> =
+    let path (file: string) =
+        let flat =
+            (Path.GetFullPath file).Split([| '/'; '\\'; ':' |], System.StringSplitOptions.RemoveEmptyEntries)
+            |> String.concat "_"
+
+        Path.Combine(dir, flat + ".json")
+
+    let load (file: string) : Result<State option, FrunError> =
+        let path = path file
+
         if not (File.Exists path) then
             Ok None
         else
@@ -26,9 +35,17 @@ module StateFile =
             with ex ->
                 Error(CorruptState ex.Message)
 
-    let clear () : Result<unit, FrunError> =
+    let clear (file: string) : Result<unit, FrunError> =
         try
+            let path = path file
             if File.Exists path then File.Delete path
+            Ok()
+        with ex ->
+            Error(StateNotSaved ex.Message)
+
+    let clearAll () : Result<unit, FrunError> =
+        try
+            if Directory.Exists dir then Directory.Delete(dir, true)
             Ok()
         with ex ->
             Error(StateNotSaved ex.Message)
@@ -40,7 +57,7 @@ module StateFile =
             let json =
                 JsonValue.Record [| "file", JsonValue.String state.File; "step", JsonValue.Integer(int64 state.Step) |]
 
-            File.WriteAllText(path, json.ToString true + "\n")
+            File.WriteAllText(path state.File, json.ToString true + "\n")
             Ok()
         with ex ->
             Error(StateNotSaved ex.Message)
