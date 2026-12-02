@@ -22,7 +22,8 @@
 //    - Updates <PackageReleaseNotes> with escaped text content
 // 7. Runs a final release build before any git operations
 // 8. Stages, commits, and tags the release in Git
-// 9. Optionally pushes the changes and tag to the remote repository
+// 9. Optionally pushes main, waits for the remote Build & Test (build.yml, via gh) to
+//    succeed on that commit, and only then pushes the tag. Fails if the remote build fails.
 //
 // Retag flow (when there are no Unreleased changes):
 // 1. Shows the latest commit hash and message
@@ -32,7 +33,8 @@
 // 5. Warns that the local tag will be deleted and recreated, and the remote
 //    tag will be force-pushed if the user chooses to push
 // 6. Deletes the existing local tag (if present) and recreates it at HEAD
-// 7. Optionally force-pushes the tag to the remote
+// 7. Optionally force-pushes the tag, but only after the remote Build & Test
+//    (build.yml, via gh) has succeeded on HEAD; fails otherwise
 //
 // Arguments:
 //   --dry-run        Simulate the process without making any changes to disk or git.
@@ -179,6 +181,31 @@ let runReleaseTests () =
     printfn "Running release tests..."
     runProcess "dotnet" testArguments rootPath |> ignore
 
+/// Blocks until the remote Build & Test workflow has finished for the given commit.
+/// Fails (throws) unless it concluded with success, so a tag is never pushed on a red build.
+let requireRemoteBuild (sha: string) =
+    printfn "Waiting for remote Build & Test (build.yml) on %s..." (sha.Substring(0, 7))
+    let timeout = TimeSpan.FromMinutes 15.0
+    let started = DateTime.UtcNow
+    let rec poll () =
+        let out =
+            runProcess "gh"
+                [ "run"; "list"; "--workflow"; "build.yml"; "--commit"; sha
+                  "--limit"; "1"; "--json"; "status,conclusion,url"
+                  "--jq"; ".[0] | \"\\(.status) \\(.conclusion) \\(.url)\"" ]
+                rootPath
+        let parts = out.Split(' ', 3)
+        match parts with
+        | [| "completed"; "success"; url |] -> printfn "Remote build succeeded: %s" url
+        | [| "completed"; conclusion; url |] ->
+            failwithf "Remote Build & Test %s for %s: %s" conclusion sha url
+        | _ when DateTime.UtcNow - started > timeout ->
+            failwithf "Timed out waiting for remote Build & Test on %s" sha
+        | _ ->
+            Threading.Thread.Sleep 10000
+            poll ()
+    poll ()
+
 // ---------------------------------------------------------------------------
 // Retag path — no unreleased changes
 // ---------------------------------------------------------------------------
@@ -230,12 +257,10 @@ if unreleasedContent.IsEmpty then
     printfn "Tag %s created." tagName
 
     if promptYesNo (sprintf "Push tag %s to remote (force)? (y/n): " tagName) then
+        requireRemoteBuild (runProcess "git" ["rev-parse"; "HEAD"] rootPath)
         printfn "Force-pushing tag %s..." tagName
-        try
-            runProcess "git" ["push"; "origin"; tagName; "--force"] rootPath |> printfn "%s"
-            printfn "Done!"
-        with ex ->
-            printfn "Error pushing tag: %s" ex.Message
+        runProcess "git" ["push"; "origin"; tagName; "--force"] rootPath |> printfn "%s"
+        printfn "Done!"
     else
         printfn "Push skipped. Run: git push origin %s --force" tagName
 
@@ -376,13 +401,11 @@ if promptYesNo "Proceed with git operations? (y/n): " then
 
     if promptYesNo "Push to remote? (y/n): " then
         printfn "Pushing main..."
-        try
-            runProcess "git" ["push"; "origin"; "main"] rootPath |> printfn "%s"
-            printfn "Pushing tag..."
-            runProcess "git" ["push"; "origin"; sprintf "v%s" newVersionString] rootPath |> printfn "%s"
-            printfn "Done!"
-        with ex ->
-            printfn "Error pushing: %s" ex.Message
+        runProcess "git" ["push"; "origin"; "main"] rootPath |> printfn "%s"
+        requireRemoteBuild (runProcess "git" ["rev-parse"; "HEAD"] rootPath)
+        printfn "Pushing tag..."
+        runProcess "git" ["push"; "origin"; sprintf "v%s" newVersionString] rootPath |> printfn "%s"
+        printfn "Done!"
     else
         printfn "Push skipped. Don't forget to push manually!"
 else
