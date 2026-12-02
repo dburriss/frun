@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-02
+
 ### Added
 
 - `frun next` and `frun prev` walk a Markdown runbook one step at a time, with progress in `.frun/state.json`.

@@ -1,7 +1,14 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project>
   <PropertyGroup>
-    <Version>0.1.0-alpha.1</Version>
-    <PackageReleaseNotes></PackageReleaseNotes>
+    <Version>0.1.0</Version>
+    <PackageReleaseNotes>`frun next` and `frun prev` walk a Markdown runbook one step at a time, with progress in `.frun/state.json`.
+Headings are kept as a hierarchy and printed louder the higher they are.
+Per-language `copy`, `print` and `execute` actions from the YAML frontmatter; `execute` needs `--allow-execute`.
+Layered configuration: `~/.frun/config.json`, `.frun/config.json`, `FRUN__*` environment variables, then flags.
+`frun reset` forgets progress and starts over.
+`frun show` prints the whole runbook and `frun toc` prints its headings; neither runs actions or changes progress.
+`frun completions &lt;shell&gt;`.</PackageReleaseNotes>
     <Authors>Devon Burriss</Authors>
     <Copyright>Copyright © 2026 Devon Burriss</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -15,7 +22,6 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <FSharpCoreImplicitPackageVersion>11.0.101</FSharpCoreImplicitPackageVersion>
   </PropertyGroup>
-
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
