@@ -8,6 +8,8 @@ frun prev            # go back one step and show it again
 frun next -f demo.md # use another runbook (default: RUNBOOK.md)
 frun reset           # forget progress for the runbook and start over
 frun reset --all     # forget progress for every runbook
+frun show            # print the whole runbook without acting on it
+frun toc             # print the table of contents (headings)
 frun completions zsh # shell completions
 ```
 

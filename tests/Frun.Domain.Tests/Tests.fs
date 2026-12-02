@@ -352,3 +352,43 @@ let ``progress in another file does not affect this one`` () =
     let f = Fake(sample, { File = "other.md"; Step = 2 })
     next f Settings.defaults |> ignore
     Assert.Equal<string list>([ "echo one" ], f.Copied)
+
+// ---- Show and Toc -----------------------------------------------------------------------------
+
+[<Fact>]
+let ``show prints everything in order and does not act or move progress`` () =
+    let runbook = { Actions = Map.empty; Root = Tree.build [ p "intro"; h 1 "A"; p "a"; c "bash" "echo one"; h 2 "B"; c "json" "{}" ] }
+    let f = Fake runbook
+    Assert.Equal(Ok(), Show.handle f.Ports Settings.defaults { Overrides = Overrides.none })
+
+    let expected =
+        [ Output.Text "intro"
+          Output.Heading(1, "A")
+          Output.Text "a"
+          Output.CodeText(Some "bash", "echo one")
+          Output.Heading(2, "B")
+          Output.CodeText(Some "json", "{}") ]
+
+    Assert.Equal<Output list>(expected, f.Written)
+    Assert.Empty f.Copied
+    Assert.Empty f.Ran
+    Assert.Equal(None, f.State)
+
+[<Fact>]
+let ``toc lists headings indented by depth`` () =
+    let root = Tree.build [ h 1 "A"; h 2 "B"; h 3 "C"; h 2 "D"; h 1 "E" ]
+    Assert.Equal<string list>([ "A"; "  B"; "    C"; "  D"; "E" ], Toc.lines root)
+
+[<Fact>]
+let ``toc indents relative to the shallowest heading`` () =
+    Assert.Equal<string list>([ "A"; "  B" ], Toc.lines (Tree.build [ h 2 "A"; h 3 "B" ]))
+
+[<Fact>]
+let ``toc prints the lines, or a notice when there are no headings`` () =
+    let f = Fake { Actions = Map.empty; Root = Tree.build [ h 1 "A"; h 2 "B" ] }
+    Assert.Equal(Ok(), Toc.handle f.Ports Settings.defaults { Overrides = Overrides.none })
+    Assert.Equal<Output list>([ Output.Text "A"; Output.Text "  B" ], f.Written)
+
+    let empty = Fake { Actions = Map.empty; Root = Tree.build [ p "just text" ] }
+    Assert.Equal(Ok(), Toc.handle empty.Ports Settings.defaults { Overrides = Overrides.none })
+    Assert.Equal<Output list>([ Output.Notice "no headings in RUNBOOK.md" ], empty.Written)

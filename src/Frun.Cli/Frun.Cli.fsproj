@@ -28,6 +28,8 @@
     <Compile Include="Next/NextCli.fs" />
     <Compile Include="Prev/PrevCli.fs" />
     <Compile Include="Reset/ResetCli.fs" />
+    <Compile Include="Show/ShowCli.fs" />
+    <Compile Include="Toc/TocCli.fs" />
     <Compile Include="Completions/CompletionsCli.fs" />
     <Compile Include="Cli.fs" />
     <Compile Include="Program.fs" />

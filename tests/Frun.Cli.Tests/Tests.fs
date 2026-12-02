@@ -45,6 +45,16 @@ let ``reset maps and does not match next`` () =
     Assert.True((match parse [ "reset"; "--all" ] with ResetCli.ResetCmd(Ok c) -> c.All | _ -> false))
     Assert.True((match m with NextCli.NextCmd _ -> false | _ -> true))
 
+[<Fact>]
+let ``show and toc map the file override`` () =
+    match parse [ "show"; "-f"; "z.md" ] with
+    | ShowCli.ShowCmd(Ok cmd) -> Assert.Equal(Some "z.md", cmd.Overrides.File)
+    | _ -> failwith "no match"
+
+    match parse [ "toc" ] with
+    | TocCli.TocCmd(Ok cmd) -> Assert.Equal(Overrides.none, cmd.Overrides)
+    | _ -> failwith "no match"
+
 // ---- Markdown adapter -------------------------------------------------------------------------
 
 let md =
