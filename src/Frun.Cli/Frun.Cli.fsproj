@@ -44,7 +44,7 @@
     <PackageReference Include="Foncig.Core" Version="0.1.0" />
     <PackageReference Include="Foncig.Host" Version="0.1.0" />
     <PackageReference Include="Foncig.Json" Version="0.1.0" />
-    <PackageReference Include="FuncyDown.Parser" Version="0.1.0" />
+    <PackageReference Include="FuncyDown.Parser" Version="0.1.2" />
   </ItemGroup>
 
 </Project>

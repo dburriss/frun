@@ -96,6 +96,17 @@ let ``markdown without frontmatter has no actions`` () =
     | Ok r -> Assert.Empty r.Actions
     | Error e -> failwithf "%A" e
 
+[<Fact>]
+let ``markdown adapter keeps later steps after a nested bullet list`` () =
+    let text =
+        "# A\n\n## B\n\n- item\n  - nested\n\n```bash\nx\n```\n\n## C\n\n```bash\ny\n```\n"
+
+    match Markdown.parse text |> Result.map (fun r -> Steps.build r.Root) with
+    | Ok steps ->
+        let bodies = steps |> List.choose (fun s -> s.Code |> Option.map _.Body)
+        Assert.Equal<string list>([ "x"; "y" ], bodies)
+    | Error e -> failwithf "%A" e
+
 // ---- Settings layering ------------------------------------------------------------------------
 
 let withDirs (f: string -> string -> 'a) : 'a =
