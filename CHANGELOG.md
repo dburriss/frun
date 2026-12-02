@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A nested bullet list no longer swallows the rest of the runbook, which left only the headings before it and no steps. Fixed by upgrading `FuncyDown.Parser` to 0.1.2.
+
 ## [0.1.0] - 2026-12-02
 
 ### Added
