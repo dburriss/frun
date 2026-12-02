@@ -10,6 +10,8 @@
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <!-- This repo uses SHA-256 git objects; SourceLink only accepts 40-char SHA-1 hashes -->
+    <EnableSourceLink>false</EnableSourceLink>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <FSharpCoreImplicitPackageVersion>11.0.101</FSharpCoreImplicitPackageVersion>
   </PropertyGroup>
