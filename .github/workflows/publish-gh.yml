@@ -1,0 +1,138 @@
+name: Publish GitHub Release
+
+on:
+  push:
+    tags:
+      - 'v*'    # e.g., v1.2.3
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Only publish a commit whose "Build & Test" run (build.yml) succeeded.
+  check-build:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Require a successful build.yml run for this commit
+        run: |
+          # The tag is usually pushed right after the commit, so the build may
+          # still be running: wait up to ~20 minutes for it to finish.
+          for i in $(seq 1 80); do
+            RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build.yml \
+              --commit "$GITHUB_SHA" --limit 1 \
+              --json status,conclusion,url --jq '.[0] // empty')
+
+            if [ -z "$RUN" ]; then
+              echo "No build.yml run found for $GITHUB_SHA yet (attempt $i)"
+            else
+              STATUS=$(jq -r .status <<<"$RUN")
+              CONCLUSION=$(jq -r .conclusion <<<"$RUN")
+              URL=$(jq -r .url <<<"$RUN")
+              echo "Build run: $STATUS / $CONCLUSION ($URL)"
+              if [ "$STATUS" = "completed" ]; then
+                if [ "$CONCLUSION" = "success" ]; then
+                  exit 0
+                fi
+                echo "::error::Build & Test did not succeed for $GITHUB_SHA ($CONCLUSION): $URL"
+                exit 1
+              fi
+            fi
+            sleep 15
+          done
+          echo "::error::Timed out waiting for Build & Test on $GITHUB_SHA"
+          exit 1
+
+  build:
+    needs: check-build
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: windows-latest
+            rid: win-x64
+          - os: macos-15-intel
+            rid: osx-x64
+          - os: macos-latest
+            rid: osx-arm64
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Test
+        run: dotnet test --solution frun.slnx --configuration Release
+
+      - name: Publish Native AOT binary
+        run: >
+          dotnet publish src/Frun.Cli/Frun.Cli.fsproj
+          --configuration Release
+          --runtime ${{ matrix.rid }}
+          --output ./publish/${{ matrix.rid }}
+
+      - name: Archive (non-Windows)
+        if: matrix.os != 'windows-latest'
+        run: |
+          mkdir -p dist
+          tar -czf dist/frun-${{ matrix.rid }}.tar.gz -C publish/${{ matrix.rid }} frun
+
+      - name: Archive (Windows)
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path ./publish/${{ matrix.rid }}/frun.exe -DestinationPath ./dist/frun-${{ matrix.rid }}.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frun-${{ matrix.rid }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # needed to create GitHub Releases and upload assets
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Extract changelog section for tag
+        id: changelog
+        run: |
+          TAG="${GITHUB_REF_NAME:-}"
+          VERSION="${TAG#v}"
+          # Lines between "## [VERSION]" and the next "## [" heading
+          awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 { found=1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+
+      - uses: actions/download-artifact@v5
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          body_path: release-notes.md
+          files: dist/*
