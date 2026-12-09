@@ -1,8 +1,8 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project>
   <PropertyGroup>
-    <Version>0.1.1</Version>
-    <PackageReleaseNotes>A nested bullet list no longer swallows the rest of the runbook, which left only the headings before it and no steps. Fixed by upgrading `FuncyDown.Parser` to 0.1.2.</PackageReleaseNotes>
+    <Version>0.1.2</Version>
+    <PackageReleaseNotes>A paragraph that spans several lines, or starts with inline markup such as a code span, bold, italics or a link, is no longer cut down to its last line when shown. The whole paragraph is printed.</PackageReleaseNotes>
     <Authors>Devon Burriss</Authors>
     <Copyright>Copyright © 2026 Devon Burriss</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
