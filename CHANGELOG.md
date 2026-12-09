@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A paragraph that spans several lines, or starts with inline markup such as a code span, bold, italics or a link, is no longer cut down to its last line when shown. The whole paragraph is printed.
+
 ## [0.1.1] - 2026-12-02
 
 ### Fixed
