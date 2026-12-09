@@ -67,19 +67,72 @@ module Markdown =
         | H5 -> 5
         | H6 -> 6
 
+    /// FuncyDown does not return every paragraph as one `Paragraph`. A paragraph that spans several lines, or that
+    /// starts with inline markup (code span, emphasis, link, image), comes back as a run of top-level `Text` and
+    /// inline elements, ending in a `Paragraph` for the last line. Dropping them loses the start of the paragraph,
+    /// so such a run is stitched back into one.
+    let private isInline (element: Element) =
+        match element with
+        | InlineCode _
+        | Emphasis _
+        | StrongEmphasis _
+        | StrikeThrough _
+        | Link _
+        | Image _ -> true
+        | _ -> false
+
+    /// A piece of a run: its markdown text, and whether it is plain text (a line of the paragraph).
+    let private piece (element: Element) : (bool * string) option =
+        match element with
+        | Element.Text t -> Some(true, t)
+        | e when isInline e -> Some(false, asString e)
+        | _ -> None
+
+    /// Join pieces as they are: line breaks and blank lines arrive as `Text` elements of their own.
+    let private joinPieces (pieces: (bool * string) list) : string =
+        pieces |> List.map snd |> String.concat ""
+
     let private flatten (elements: Element list) : Flat list =
-        elements
-        |> List.choose (fun element ->
-            match element with
-            | Header h -> Some(FHeading(level h.Size, h.Text.Trim()))
-            | Paragraph text -> Some(FPara(text.Trim()))
-            | BlockCode c ->
-                Some(
+        // Collect the pieces of one paragraph; a `Paragraph` is its last line and closes the run.
+        let rec gather (acc: (bool * string) list) (rest: Element list) =
+            match rest with
+            | Paragraph p :: tail -> List.rev ((true, p) :: acc), tail
+            | e :: tail ->
+                match piece e with
+                | Some pc -> gather (pc :: acc) tail
+                | None -> List.rev acc, rest
+            | [] -> List.rev acc, rest
+
+        let rec go (acc: Flat list) (rest: Element list) : Flat list =
+            match rest with
+            | [] -> List.rev acc
+            | Header h :: tail -> go (FHeading(level h.Size, h.Text.Trim()) :: acc) tail
+            | BlockCode c :: tail ->
+                let code =
                     FCode
                         { Lang = c.Language
                           Body = c.Code.TrimEnd('\n', '\r') }
-                )
-            | _ -> None)
+
+                go (code :: acc) tail
+            | Paragraph _ :: _
+            | Element.Text _ :: _ -> para acc rest
+            | e :: _ when isInline e -> para acc rest
+            | _ :: tail -> go acc tail
+
+        and para acc rest =
+            let pieces, tail = gather [] rest
+
+            // A blank line inside a run ends a paragraph.
+            let paras =
+                (joinPieces pieces).Replace("\r\n", "\n").Split([| "\n\n" |], System.StringSplitOptions.None)
+                |> Array.map _.Trim()
+                |> Array.filter (fun t -> t <> "")
+                |> Array.map FPara
+                |> Array.toList
+
+            go (List.rev paras @ acc) tail
+
+        go [] elements
 
     let parse (text: string) : Result<Runbook, FrunError> =
         let yaml, body = Frontmatter.split text

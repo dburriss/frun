@@ -284,3 +284,58 @@ let ``code text with colour gets a gutter on every line`` () =
 [<Fact>]
 let ``warning line has an icon and no escape codes without colour`` () =
     Assert.Equal("⚠️  careful", ConsoleWriter.warningLine false "careful")
+
+// ---- Inline code at the start of a paragraph --------------------------------------------------
+
+let private proseOf (text: string) =
+    match Markdown.parse text |> Result.map (fun r -> Steps.build r.Root) with
+    | Ok steps ->
+        steps
+        |> List.collect _.Items
+        |> List.choose (function
+            | Item.Text t -> Some t
+            | _ -> None)
+    | Error e -> failwithf "%A" e
+
+[<Fact>]
+let ``paragraph starting with inline code keeps the code text`` () =
+    let text =
+        "## Run the plugins\n\n`hello` is a plain script; `registry` has real commands behind it.\n\n```bash\nhedy hello; hedy registry --help\n```\n"
+
+    Assert.Equal<string list>([ "`hello` is a plain script; `registry` has real commands behind it." ], proseOf text)
+
+[<Fact>]
+let ``paragraph starting with inline code keeps it with the heading above`` () =
+    let text = "# T\n\n## Show the versions\n\n`registry` moved from 0.1.1 to 0.1.2.\n\n```bash\nx\n```\n"
+    Assert.Equal<string list>([ "`registry` moved from 0.1.1 to 0.1.2." ], proseOf text)
+
+[<Fact>]
+let ``paragraphs made only of inline markup, or starting with other inline markup, are kept`` () =
+    let text = "# A\n\n`only`\n\n`lead` and `trail`\n\n**bold** start\n\n*em* start\n\n[l](http://x) link start\n\nplain `mid`\n"
+
+    Assert.Equal<string list>(
+        [ "`only`"
+          "`lead` and `trail`"
+          "**bold** start"
+          "*em* start"
+          "[l](http://x) link start"
+          "plain `mid`" ],
+        proseOf text
+    )
+
+[<Fact>]
+let ``multi-line paragraph keeps every line`` () =
+    let text =
+        "## Sign in\n\nOne GitHub sign-in against the facade. On a first login with no plugins, hedy lists the default plugins and offers to\ninstall them: answer yes.\n\n```bash\nhedy login\n```\n"
+
+    Assert.Equal<string list>(
+        [ "One GitHub sign-in against the facade. On a first login with no plugins, hedy lists the default plugins and offers to\ninstall them: answer yes." ],
+        proseOf text
+    )
+
+[<Fact>]
+let ``multi-line paragraphs keep all lines and stay separate`` () =
+    Assert.Equal<string list>(
+        [ "A\nB\nC"; "single"; "foo `x` bar\nbaz" ],
+        proseOf "# T\n\nA\nB\nC\n\nsingle\n\nfoo `x` bar\nbaz\n"
+    )
