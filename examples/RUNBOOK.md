@@ -8,18 +8,27 @@ Text before the first heading is shown with the first step.
 
 # Setup
 
-Paragraphs are printed before the code block they lead up to.
+See the documentation at https://github.com/dburriss/frun
 
 ```bash
 echo "this is copied to the clipboard"
 ```
 
+## Features
+
+- Instruction printing
+- Configurable copy, print, and execute actions
+- Formatting of code fences for json, yaml, and bash
+
 ## Configure
 
 The default action is `copy`; the frontmatter above maps `json` to `print`.
 
-```json
-{ "name": "frun" }
+```yaml
+actions:
+  bash: [copy]
+  json: [print]
+  sh: [print, execute]
 ```
 
 This one prints, then runs only when `--allow-execute` is given.
